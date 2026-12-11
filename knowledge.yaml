@@ -1,5 +1,5 @@
 kcp_version: "0.26"
-updated: "2026-06-20"
+updated: "2026-12-11"
 language: en
 license: "Apache-2.0"
 indexing: private
@@ -14,7 +14,10 @@ not_for: []
 
 id: UserAdminWebApp
 name: Whydah User Admin Web Application
-version: 2.30.2-SNAPSHOT
+# Version drifts on every release; don't hand-maintain it here — re-check against
+# pom.xml (`grep -m1 '<version>' pom.xml`, or `mvn help:evaluate -Dexpression=project.version`)
+# whenever this manifest is touched instead of trusting the last value committed.
+version: 2.31.23-SNAPSHOT
 description: |
   Web UI for administering users, roles, and applications in the Whydah IAM
   platform. Provides a browser-based interface for system administrators.
@@ -22,8 +25,8 @@ units:
   - id: webapp
     name: Web Application
     type: webapp
-    description: Stripes/JSP web application providing the admin UI shell and navigation.
-    path: src/main/java/net/whydah/useradmin
+    description: Hybrid Jersey-annotation/Spring-MVC-dispatch controllers (UASProxyController, UAWAController, HealthController) backing the AngularJS 1.x admin UI shell and navigation.
+    path: src/main/java/net/whydah/identity/admin
   - id: user-management
     name: User Management
     type: component
@@ -32,6 +35,188 @@ units:
     name: Application Management
     type: component
     description: Application and credential management screens for registered Whydah applications.
+
+  # The procedural plane (§4.3a, kind: skill introduced v0.26): the Claude Code skills
+  # under .claude/skills/, one unit per SKILL.md, following the same pattern as
+  # kcp-hooks/knowledge.yaml and kcp-memory/knowledge.yaml. action_scope.paths names the
+  # source files each skill is actually about; it's advisory (no tools/capabilities
+  # declared — these are read/explain references, not scoped write procedures).
+
+  - id: uawa-angularjs-frontend-architecture
+    path: .claude/skills/uawa-angularjs-frontend-architecture/SKILL.md
+    kind: skill
+    intent: "How is the AngularJS frontend structured, and which vendored JS/CSS libs are actually wired up?"
+    scope: project
+    audience: [agent]
+    triggers: [angularjs, frontend, controller, directive, bootstrap, vendored-js]
+    load_eligible: true
+    action_scope:
+      paths: ["src/main/resources/js/**", "src/main/resources/template/**"]
+
+  - id: uawa-appexception-and-error-responses
+    path: .claude/skills/uawa-appexception-and-error-responses/SKILL.md
+    kind: skill
+    intent: "How does AppException/AppExceptionCode map to HTTP error responses, and what do the three ErrorLevels strip from them?"
+    scope: project
+    audience: [agent]
+    triggers: [appexception, error-code, exceptionhandler, developermessage, errorlevel]
+    load_eligible: true
+    action_scope:
+      paths: ["src/main/java/net/whydah/identity/errorhandling/**"]
+
+  - id: uawa-application-update-logo-side-effect
+    path: .claude/skills/uawa-application-update-logo-side-effect/SKILL.md
+    kind: skill
+    intent: "What does the hidden /updatelogo side-effect call do after an application update, and why can it never fail the request?"
+    scope: project
+    audience: [agent]
+    triggers: [logo, updateapplicationspecification, ssologinwebapp, side-effect]
+    load_eligible: true
+    action_scope:
+      paths: ["src/main/java/net/whydah/identity/admin/UASProxyController.java"]
+
+  - id: uawa-config-properties-and-iam-mode
+    path: .claude/skills/uawa-config-properties-and-iam-mode/SKILL.md
+    kind: skill
+    intent: "How does AppConfig load useradminwebapp.<IAM_MODE>.properties, and which properties does the app actually read?"
+    scope: project
+    audience: [agent]
+    triggers: [iam_mode, iam_config, appconfig, properties, config]
+    load_eligible: true
+    action_scope:
+      paths: ["src/main/java/net/whydah/identity/admin/config/AppConfig.java", "src/main/resources/useradminwebapp.*.properties"]
+
+  - id: uawa-cookie-session-management
+    path: .claude/skills/uawa-cookie-session-management/SKILL.md
+    kind: skill
+    intent: "How does the whydahusertoken_useradminwebapp cookie lifecycle work, and where is ticket-vs-cookie precedence unresolved?"
+    scope: project
+    audience: [agent]
+    triggers: [cookie, cookiemanager, session, sso, httponly]
+    load_eligible: true
+    action_scope:
+      paths: ["src/main/java/net/whydah/identity/admin/CookieManager.java", "src/main/java/net/whydah/identity/admin/dao/SessionUserAdminDao.java"]
+
+  - id: uawa-hybrid-jersey-spring-dispatch
+    path: .claude/skills/uawa-hybrid-jersey-spring-dispatch/SKILL.md
+    kind: skill
+    intent: "Why do UASProxyController/UAWAController/HealthController carry both JAX-RS and Spring MVC annotations, and which runtime actually routes requests?"
+    scope: project
+    audience: [agent]
+    triggers: [jersey, jax-rs, spring-mvc, dispatcherservlet, runtimedelegate]
+    load_eligible: true
+    action_scope:
+      paths: ["src/main/java/net/whydah/identity/admin/UASProxyController.java", "src/main/java/net/whydah/identity/admin/UAWAController.java", "src/main/java/net/whydah/identity/admin/HealthController.java", "src/main/java/net/whydah/identity/ServerRunner.java"]
+
+  - id: uawa-innsyn-gdpr-access-request-report
+    path: .claude/skills/uawa-innsyn-gdpr-access-request-report/SKILL.md
+    kind: skill
+    intent: "How does the GDPR Article 15 innsyn export combine CRM/StatisticsService/UserStateService, and what must never render as empty history?"
+    scope: project
+    audience: [agent]
+    triggers: [innsyn, gdpr, article-15, access-request, export]
+    load_eligible: true
+    action_scope:
+      paths: ["src/main/java/net/whydah/identity/admin/innsyn/InnsynReport.java", "src/main/java/net/whydah/identity/admin/UASProxyController.java"]
+
+  - id: uawa-legacy-ci-vs-kcp-signing
+    path: .claude/skills/uawa-legacy-ci-vs-kcp-signing/SKILL.md
+    kind: skill
+    intent: "Why does this repo keep a dead .travis.yml alongside the live KCP auto-signing workflow, and what actually re-signs knowledge.yaml?"
+    scope: project
+    audience: [agent]
+    triggers: [travis, ci, kcp-signing, sign-kcp]
+    load_eligible: true
+    action_scope:
+      paths: [".travis.yml", ".github/workflows/sign-kcp.yml", "knowledge.yaml"]
+
+  - id: uawa-maven-shade-spring-resource-merge
+    path: .claude/skills/uawa-maven-shade-spring-resource-merge/SKILL.md
+    kind: skill
+    intent: "Why does the maven-shade-plugin need AppendingTransformer entries for the Spring META-INF resources, and what breaks without them?"
+    scope: project
+    audience: [agent]
+    triggers: [maven-shade, appendingtransformer, spring-namespacehandler, fat-jar]
+    load_eligible: true
+    action_scope:
+      paths: ["pom.xml"]
+
+  - id: uawa-session-and-usage-log-endpoints
+    path: .claude/skills/uawa-session-and-usage-log-endpoints/SKILL.md
+    kind: skill
+    intent: "Why does getUserLog throw on a failed StatisticsService lookup while getApplicationLog swallows the identical failure?"
+    scope: project
+    audience: [agent]
+    triggers: [usage-log, appsession, usersession, statisticsservice]
+    load_eligible: true
+    action_scope:
+      paths: ["src/main/java/net/whydah/identity/admin/UASProxyController.java", "src/main/resources/js/**"]
+
+  - id: uawa-slack-ops-notifications
+    path: .claude/skills/uawa-slack-ops-notifications/SKILL.md
+    kind: skill
+    intent: "How does UserAdminWebApp wire startup/exception notifications into Slack, and which channel does WARNING vs ALARM route to?"
+    scope: project
+    audience: [agent]
+    triggers: [slack, notifications, warning, alarm, ops]
+    load_eligible: true
+    action_scope:
+      paths: ["src/main/java/net/whydah/identity/ServerRunner.java", "src/main/java/net/whydah/identity/errorhandling/SpringMVCGlocalExceptionHandler.java", "slack.properties"]
+
+  - id: uawa-ssl-verification-disable-gotcha
+    path: .claude/skills/uawa-ssl-verification-disable-gotcha/SKILL.md
+    kind: skill
+    intent: "How does sslverification=disabled reach SSLTool.disableCertificateValidation(), and why does it disable TLS checking for the whole JVM process?"
+    scope: project
+    audience: [agent]
+    triggers: [sslverification, ssltool, trust-all, hostnameverifier]
+    load_eligible: true
+    action_scope:
+      paths: ["src/main/java/net/whydah/identity/ServerRunner.java", "src/main/java/net/whydah/identity/admin/config/SSLTool.java", "src/main/resources/useradminwebapp.*.properties"]
+
+  - id: uawa-token-revocation-cache-gotcha
+    path: .claude/skills/uawa-token-revocation-cache-gotcha/SKILL.md
+    kind: skill
+    intent: "Why can a revoked admin keep proxy access for up to 5 minutes after revocation via the tokenCaches ExpiringMap?"
+    scope: project
+    audience: [agent]
+    triggers: [tokencaches, checklogin, revocation, expiringmap]
+    load_eligible: true
+    action_scope:
+      paths: ["src/main/java/net/whydah/identity/admin/UASProxyController.java"]
+
+  - id: uawa-uas-proxy-controller-map
+    path: .claude/skills/uawa-uas-proxy-controller-map/SKILL.md
+    kind: skill
+    intent: "What endpoint families does UASProxyController.java expose, and what does its checkLogin()/handleResponse() boilerplate actually do?"
+    scope: project
+    audience: [agent]
+    triggers: [uasproxycontroller, endpoint-map, rest-api, checklogin, handleresponse]
+    load_eligible: true
+    action_scope:
+      paths: ["src/main/java/net/whydah/identity/admin/UASProxyController.java"]
+
+  - id: uawa-user-search-query-encoding-gotcha
+    path: .claude/skills/uawa-user-search-query-encoding-gotcha/SKILL.md
+    kind: skill
+    intent: "What does the ISO-8859-1/UTF-8/wildcard/@ query-mangling chain in findUsers/queryUsers do, and why is it inconsistent with application search?"
+    scope: project
+    audience: [agent]
+    triggers: [user-search, query-encoding, iso-8859-1, urlencoder]
+    load_eligible: true
+    action_scope:
+      paths: ["src/main/java/net/whydah/identity/admin/UASProxyController.java"]
+
+  - id: uawa-windows-service-packaging
+    path: .claude/skills/uawa-windows-service-packaging/SKILL.md
+    kind: skill
+    intent: "How does the appassembler/maven-assembly Windows-service build work, and why doesn't the baked-in IAM_CONFIG override file actually ship?"
+    scope: project
+    audience: [agent]
+    triggers: [windows-service, appassembler, jsw, "wrapper.conf"]
+    load_eligible: true
+    action_scope:
+      paths: ["pom.xml", "src/main/assembly/", "src/main/service/"]
 
 # Serving Endpoint Binding (KCP SPEC v0.26 §3.12): authoritative manifest URL
 # and authorized MCP representative. Ignored by pre-0.26 verifiers.
